@@ -1,0 +1,60 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Cordova & Create Project
+        run: |
+          npm install -g cordova
+          cordova create appcom com.jiljo.audiostream "Audio Stream"
+          if [ -f "index.html" ]; then
+            cp index.html appcom/www/index.html
+          elif [ -f "music 🎶.html" ]; then
+            cp "music 🎶.html" appcom/www/index.html
+          fi
+          cd appcom
+          cordova platform add android
+
+      - name: Ensure Internet Permission in AndroidManifest
+        run: |
+          MANIFEST="appcom/platforms/android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
+            sed -i 's/<manifest/<manifest xmlns:android="http:\/\/schemas.android.com\/apk\/res\/android"/' "$MANIFEST"
+            sed -i '/<application/i <uses-permission android:name="android.permission.INTERNET" \/>' "$MANIFEST"
+          fi
+
+      - name: Build Debug APK
+        run: |
+          cd appcom
+          cordova build android
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Audio-Stream-APK
+          path: appcom/platforms/android/app/build/outputs/apk/debug/app-debug.apk
