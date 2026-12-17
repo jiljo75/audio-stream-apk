@@ -10,6 +10,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -25,39 +29,22 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Cordova & Create Project
+      - name: Accept Android Licenses & Build APK
         run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
           npm install -g cordova
           cordova create appcom com.jiljo.audiostream "AudioStream"
           if [ -f "index.html" ]; then
             cp index.html appcom/www/index.html
           elif [ -f "music 🎶.html" ]; then
             cp "music 🎶.html" appcom/www/index.html
-          else
-            echo "<html><body><h1>Audio Stream</h1></body></html>" > appcom/www/index.html
           fi
           cd appcom
-          cordova platform add android@13.0.0
-
-      - name: Ensure Internet Permission in AndroidManifest
-        run: |
-          MANIFEST="appcom/platforms/android/app/src/main/AndroidManifest.xml"
-          if [ -f "$MANIFEST" ] && ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
-            sed -i 's/<manifest/<manifest xmlns:android="http:\/\/schemas.android.com\/apk\/res\/android"/' "$MANIFEST"
-            sed -i '/<application/i <uses-permission android:name="android.permission.INTERNET" \/>' "$MANIFEST"
-          fi
-
-      - name: Build Debug APK
-        run: |
-          cd appcom
-          cordova build android --debug
+          cordova platform add android@13.0.0 --no-telemetry
+          cordova build android --debug --no-telemetry
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: Audio-Stream-APK
           path: appcom/platforms/android/app/build/outputs/apk/debug/app-debug.apk
